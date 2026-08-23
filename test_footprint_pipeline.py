@@ -146,6 +146,37 @@ class ReconstructionTests(unittest.TestCase):
         self.assertEqual(features[1]["geometry"]["type"], "LineString")
         self.assertEqual(features[1]["geometry"]["coordinates"][0], [.001, 0.0])
 
+    def test_audit_geojson_no_route_uses_unconnected_points(self):
+        points = [
+            {"dataTime": 0, "latitude": 0.0, "longitude": 0.0},
+            {"dataTime": 600, "latitude": 0.0, "longitude": .01},
+        ]
+        block = {"block_id": "transit", "batches": [{
+            "batch_id": "missing", "mode": "TRANSIT", "points": points,
+        }]}
+        features = repair.block_audit_features(block, {"batch_routes": {}}, {})
+        self.assertEqual(len(features), 1)
+        self.assertEqual(features[0]["geometry"]["type"], "MultiPoint")
+        self.assertEqual(features[0]["properties"]["status"], "no_route")
+        self.assertNotEqual(features[0]["geometry"]["type"], "LineString")
+
+    def test_audit_geojson_keeps_adjacent_walk_legs_separate(self):
+        points = [
+            {"dataTime": 0, "latitude": 0.0, "longitude": 0.0, "altitude": 0},
+            {"dataTime": 100, "latitude": 0.0, "longitude": .001, "altitude": 0},
+            {"dataTime": 200, "latitude": 0.0, "longitude": .002, "altitude": 0},
+        ]
+        block = {"block_id": "walk", "batches": [{"batch_id": "batch", "mode": "WALK", "points": points}]}
+        progress = {"batch_routes": {"batch": {"legs": [
+            {"geometry": [[0, 0], [0, .001]], "plausibility": {"implausible": False}},
+            {"geometry": [[0, .001], [0, .002]], "plausibility": {"implausible": False}},
+        ]}}}
+        model = {"density": {"walk": {"seconds": 20, "meters": 50}}, "generated_step_type": 0}
+        features = repair.block_audit_features(block, progress, model)
+        self.assertEqual([item["geometry"]["type"] for item in features], ["LineString", "LineString"])
+        self.assertEqual(features[0]["geometry"]["coordinates"][-1], [.001, 0.0])
+        self.assertEqual(features[1]["geometry"]["coordinates"][0], [.001, 0.0])
+
     def test_strict_photo_dedup_does_not_repeat_broad_legacy_rule(self):
         existing = [{"dataTime": 100, "latitude": 0.0, "longitude": 0.0}]
         candidates = [
@@ -417,6 +448,26 @@ class ReconstructionTests(unittest.TestCase):
             self.assertEqual(saved["api_calls_total"], 8)
             self.assertIn("paused at 80%", report.read_text())
 
+    def test_fetch_eighty_percent_checkpoint_rounds_up_for_odd_limit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); manifest = root / "review.csv"; progress = root / "progress.json"
+            report = root / "report.md"; state = root / "state.json"
+            state.write_text('{"timezone_conflicts": []}')
+            rows = []
+            for index in range(11):
+                row = {field: "" for field in rt.MANIFEST_FIELDS}
+                row.update(segment_id=str(index), action="approve_route", proposed_mode="DRIVE",
+                           origin_latitude="0", origin_longitude="0", destination_latitude="0", destination_longitude="1")
+                rows.append(row)
+            rt.write_manifest(manifest, rows)
+            args = type("Args", (), {"max_api_calls": 11, "manifest": manifest, "progress": progress,
+                                      "report": report, "state": state, "acknowledge_80_percent": False})()
+            fake = {"mode": "DRIVE", "distance_meters": 1, "duration": "1s", "geometry": [[0, 0], [0, 1]]}
+            with mock.patch.dict(os.environ, {"GOOGLE_ROUTES_API_KEY": "secret"}), mock.patch.object(rt, "request_route", return_value=fake) as request:
+                self.assertEqual(rt.fetch(args), 75)
+            self.assertEqual(request.call_count, 9)
+            self.assertEqual(json.loads(progress.read_text())["api_calls_total"], 9)
+
     def test_fetch_hard_limit_preserves_partial_progress(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -456,6 +507,28 @@ class ReconstructionTests(unittest.TestCase):
             self.assertEqual(saved["routes"]["short"]["mode"],"BICYCLE")
             self.assertEqual(saved["routes"]["short"]["reviewed_mode"],"TRANSIT")
             self.assertNotIn("short", saved["skipped_implausible_fallback"])
+
+    def test_transit_above_ten_km_does_not_automatically_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); manifest = root / "review.csv"; state = root / "state.json"
+            progress = root / "progress.json"; report = root / "report.md"
+            state.write_text('{"timezone_conflicts": []}')
+            row = {field: "" for field in rt.MANIFEST_FIELDS}
+            row.update(segment_id="long", action="approve_route", proposed_mode="TRANSIT",
+                       distance_meters="10001", origin_latitude="0", origin_longitude="0",
+                       destination_latitude="0", destination_longitude="1")
+            rt.write_manifest(manifest, [row])
+            args = type("Args", (), {"max_api_calls": 10, "manifest": manifest, "progress": progress,
+                                      "report": report, "state": state, "acknowledge_80_percent": False})()
+            with mock.patch.dict(os.environ, {"GOOGLE_ROUTES_API_KEY": "secret"}), mock.patch.object(
+                rt, "request_route", side_effect=rt.NoRouteError("none")
+            ) as request:
+                with self.assertRaises(rt.NoRouteError):
+                    rt.fetch(args)
+            self.assertEqual(request.call_count, 1)
+            saved = json.loads(progress.read_text())
+            self.assertEqual(saved["attempt_log"][0]["mode"], "TRANSIT")
+            self.assertNotIn("long", saved["pending_fallback"])
 
     def test_implausible_bicycle_fallback_uses_distance_or_duration_guard(self):
         row = {"distance_meters": "1000", "gap_seconds": "100"}

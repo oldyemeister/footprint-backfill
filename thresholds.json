@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "gps_fix": {
+    "fresh_seconds": 30,
+    "max_auto_retime_seconds": 300,
+    "collapse_same_fix_meters": 1.0
+  },
+  "classification": {
+    "short_distance_meters": 1000,
+    "anomaly_max_gap_seconds": 60,
+    "long_idle_seconds": 21600,
+    "possible_drive_with_dwell_min_meters": 2000,
+    "possible_drive_with_dwell_max_seconds": 7200,
+    "possible_drive_with_dwell_min_speed_kmh": 2.0,
+    "flight_min_distance_meters": 100000,
+    "very_long_distance_meters": 800000,
+    "very_long_min_speed_kmh": 100,
+    "ocean_sample_min_distance_meters": 200000,
+    "ocean_flight_fraction": 0.35,
+    "international_ocean_fraction": 0.10,
+    "intercity_ambiguity_meters": 30000
+  },
+  "fallback": {
+    "transit_to_bicycle_max_meters": 10000,
+    "max_route_to_straight_ratio": 2.0,
+    "max_route_duration_to_photo_gap_ratio": 2.0
+  },
+  "walking": {
+    "max_gap_seconds": 3600,
+    "max_leg_meters": 2000,
+    "min_api_waypoint_separation_meters": 15,
+    "min_session_chain_meters": 100,
+    "max_intermediate_waypoints": 10,
+    "photo_anchor_duplicate_seconds": 1,
+    "photo_anchor_duplicate_meters": 3
+  },
+  "flight_sampling": {
+    "assumed_cruise_kmh": 850.0,
+    "sample_seconds": 1800,
+    "min_intervals": 4,
+    "max_intervals": 64
+  },
+  "budget": {
+    "warning_fraction": 0.80
+  },
+  "footprint_landmark_regression": {
+    "default_tolerance_meters": 5.0,
+    "recommended_fixture_count": 3
+  }
+}

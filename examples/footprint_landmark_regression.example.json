@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "landmarks": [
+    {"id": "synthetic_origin", "name": "Synthetic identity example"},
+    {"id": "synthetic_offset", "name": "Synthetic one-millidegree distance example"},
+    {"id": "synthetic_mainland", "name": "Synthetic WGS84 to GCJ-02 example"}
+  ],
+  "cases": [
+    {
+      "id": "synthetic_identity",
+      "landmark_id": "synthetic_origin",
+      "source_coordinate": [0.0, 0.0],
+      "target_coordinate": [0.0, 0.0],
+      "source_transform": "none",
+      "expected_distance_meters": 0.0,
+      "tolerance_meters": 1.0
+    },
+    {
+      "id": "synthetic_known_offset",
+      "landmark_id": "synthetic_offset",
+      "source_coordinate": [0.0, 0.0],
+      "target_coordinate": [0.0, 0.001],
+      "source_transform": "none",
+      "expected_distance_meters": 111.195,
+      "tolerance_meters": 0.1
+    },
+    {
+      "id": "synthetic_gcj_transform",
+      "landmark_id": "synthetic_mainland",
+      "source_coordinate": [30.0, 120.0],
+      "target_coordinate": [29.997534331696095, 120.00466044559735],
+      "source_transform": "wgs84_to_gcj02",
+      "expected_distance_meters": 0.0,
+      "tolerance_meters": 0.1
+    }
+  ]
+}
