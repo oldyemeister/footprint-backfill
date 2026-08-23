@@ -1,0 +1,62 @@
+# Credentials and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# macOS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Private source photos and media
+photos/
+photos2024/
+photos2025/
+photos2026/
+*.aae
+*.heic
+*.HEIC
+*.jpg
+*.JPG
+*.jpeg
+*.JPEG
+*.png
+*.PNG
+*.mov
+*.MOV
+*.mp4
+*.MP4
+
+# Personal location data and exports
+*.csv
+docs/
+outputs/
+raw_exif.*
+merged_output.*
+backup-data_updated.*
+footprint_csv_requirements.md
+data/
+
+# Resumable API state, cached geometry, and raw responses
+*routes_progress*.json
+*reconstruction_state*.json
+route_cache/
+cache/
+
+# Temporary and generated files
+*.tmp
+*.log
+dist/
+build/
